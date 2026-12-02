@@ -4835,8 +4835,9 @@ function observeReveals(){
   const CUSS_RX=(function(){
     const C={a:'[a@4*]',e:'[e3*]',i:'[i1!|*]',o:'[o0*]',u:'[u|v*]',s:'[s$5z]',t:'[t7]',c:'[c(k]',k:'[k]'};
     const lt=w=>w.split('').map(ch=>C[ch]||ch).join('[\\W_]{0,1}');
-    const words=['fuck\\w*','motherfuck\\w*','shit\\w*','bullshit','bitch\\w*','asshole\\w*','ass','asses','dumbass\\w*','jackass\\w*',
-      'damn\\w*','goddamn\\w*','dick\\w*','cock\\w*','cunt\\w*','pussy','pussies','piss\\w*','bastard\\w*','whore\\w*','slut\\w*','twat\\w*','prick\\w*','wank\\w*','cum','cums','cumming'];
+    /* owner 12/02: cut back — only the bad cussing is starred now. Everyday
+       words (shit, damn, ass, bitch, dick, piss, bastard, prick…) show as typed. */
+    const words=['fuck\\w*','motherfuck\\w*','cunt\\w*','cock\\w*','pussy','pussies','whore\\w*','slut\\w*','twat\\w*','cum','cums','cumming'];
     return new RegExp('\\b('+words.map(w=>{const m=w.match(/^([a-z]+)(.*)$/);return lt(m[1])+m[2];}).join('|')+')\\b','gi');
   })();
   /* photos in Lunacy Chat / mod chat: the message carries a small JPEG
