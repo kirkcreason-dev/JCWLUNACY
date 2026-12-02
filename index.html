@@ -9182,6 +9182,87 @@ route();
 })();
 </script>
 <script>
+/* ===== ACCOUNT RESTORE (owner 12/02) =====
+   A member who deleted their account and signs up again with the same
+   email gets their old locker back: cards, badges, name, photo, picks,
+   streaks, watch history. Listed by a hash of the email (the address is
+   never in the page). Points come from the best-total backup this device
+   kept for the old account; if there is none, the help inbox says so and
+   Digital Duke sets them by hand. Runs once per account. */
+(function(){
+  var RESTORE={
+    '6c3b375c207011cbc3bcef94227ea91f593b557d8dac0544ed96a42038f8c338':{tag:'tuppman-1',from:'6yA6LeWYVFRdtR8WHXvrxVkI3Jn1'}   /* TuppMan, deleted 12/01 */
+  };
+  var DONE=false;
+  function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
+  function mergeObj(a,b){return Object.assign({},a||{},b||{});}
+  function run(){
+    if(DONE)return;
+    var u=null,db=null;
+    try{u=firebase.auth().currentUser;db=firebase.database();}catch(e){return;}
+    if(!u||!db||!u.email||!(window.__lkCloudReady&&window.__lkCloudReady())||!window.lkGet||!window.lkSet)return;
+    DONE=true;
+    crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(u.email).trim().toLowerCase())).then(function(h){
+      var r=RESTORE[hex(h)];if(!r||u.uid===r.from)return;
+      var me=db.ref('lockers/'+u.uid);
+      return me.child('restoredFrom').once('value').then(function(rs){
+        if(rs.val()===r.tag)return;
+        return db.ref('lockers/'+r.from).once('value').then(function(os){
+          var o=os.val();if(!o)return;
+          var dec=window.jcwDecKeys||function(x){return x||{};};
+          var d=window.lkGet()||{};
+          /* cards: keep the higher count, either foil, every serial */
+          var oc=(window.jcwDecCards?window.jcwDecCards(o.cards||{}):(o.cards||{})),dc=d.cards||{},nCards=0;
+          Object.keys(oc).forEach(function(id){
+            var c=oc[id];if(!c||!((+c.n||0)>0))return;
+            var cur=dc[id]||{n:0,foil:false};
+            var cap=window.jcwCardCap?window.jcwCardCap(id):0;
+            var m={n:Math.max(+cur.n||0,+c.n||0),foil:!!(cur.foil||c.foil)};
+            if(cap)m.n=Math.min(m.n,1);
+            var sr=[].concat(cur.serials||[],c.serials||[]).filter(function(x,i,a){return a.indexOf(x)===i;});if(sr.length)m.serials=cap?sr.slice(0,1):sr;
+            dc[id]=m;nCards++;
+          });
+          d.cards=dc;
+          d.badges=Array.from(new Set([].concat(o.badges||[],d.badges||[])));
+          ['name','pic','fav','favB','theme'].forEach(function(k){if(o[k]&&String(o[k]).trim())d[k]=o[k];});
+          if(o.dayone)d.dayone=1;if(o.noct)d.noct=1;if(o.played)d.played=true;
+          ['wins','watched','streak','streakBest'].forEach(function(k){d[k]=Math.max(+d[k]||0,+o[k]||0);});
+          if((o.lastCheckin||'')>(d.lastCheckin||''))d.lastCheckin=o.lastCheckin;
+          if(o.lunaPay&&(o.lunaPay>(d.lunaPay||'')))d.lunaPay=o.lunaPay;   /* this month's Lunatics bonus was already paid */
+          d.eps=window.jcwEpsMerge?window.jcwEpsMerge(dec(o.eps),d.eps):mergeObj(dec(o.eps),d.eps);
+          d.radio=mergeObj(dec(o.radio),d.radio);d.seen=mergeObj(dec(o.seen),d.seen);d.tagged=mergeObj(dec(o.tagged),d.tagged);d.picks=mergeObj(dec(o.picks),d.picks);
+          d.swapped=mergeObj(window.jcwDecCards?window.jcwDecCards(o.swapped||{}):o.swapped,d.swapped);
+          d.game=mergeObj(o.game,d.game);
+          d.bpaid=mergeObj(o.bpaid,d.bpaid);
+          if(o.gpaid&&typeof o.gpaid==='object'){var gp=mergeObj(d.gpaid);Object.keys(o.gpaid).forEach(function(k){gp[k]=Math.max(+gp[k]||0,+o.gpaid[k]||0);});d.gpaid=gp;}
+          /* points: the best total this device saw for the old account, after the last reset */
+          var pts=0;
+          try{var b=JSON.parse(localStorage.getItem('jcw_locker_best_'+r.from)||'null');
+            if(b&&b.data&&(b.ts||0)>=1791415089845)pts=Math.max(0,Math.min(999999,Math.floor(+b.data.pts||0)));}catch(e){}
+          d.pts=Math.min(999999,(+d.pts||0)+pts);
+          d.hist=['Account restored'+(pts?' · +'+pts.toLocaleString()+' points':'')].concat(o.hist||[],d.hist||[]).slice(0,40);
+          window.lkSet(d);
+          var ts=Date.now();
+          var msg=(d.name||'A member')+' signed back in with a new account ('+u.uid+') and got the old one back (from '+r.from+'): '+nCards+' cards, '+(d.badges||[]).length+' badges, '
+            +(pts?pts.toLocaleString()+' points from the backup on their device.':'no points backup on this device — set their points by hand.');
+          return Promise.all([
+            me.child('restoredFrom').set(r.tag),
+            db.ref('support/'+u.uid+'/m').push({u:u.uid,t:msg,ts:ts}).then(function(){
+              return db.ref('support/'+u.uid+'/meta').update({n:String(d.name||'Member').slice(0,40),t:msg.slice(0,60),ts:ts,dukeUnread:true});
+            }).then(function(){try{if(window.notifPush){window.notifPush('oYrNiXZywhexmLqRQO7j1iyA1Bh1',{ty:'support'});window.notifPush('zRLXcejE4dWQRL0l07Bo19SO5j52',{ty:'support'});}}catch(e){}}).catch(function(){})
+          ]).then(function(){
+            try{if(window.lkRender)window.lkRender();}catch(e){}
+            try{if(window.jcwCardsRefresh)window.jcwCardsRefresh();}catch(e){}
+            try{if(window.toast)window.toast('Welcome back, '+(d.name||'Juggalo')+'! Your cards, badges'+(pts?', points':'')+' and locker are restored.',6000);}catch(e){}
+          });
+        });
+      });
+    }).catch(function(){DONE=false;});
+  }
+  setInterval(run,2500);
+})();
+</script>
+<script>
 /* ===== AUTO-CLAIM GIFTED CARDS =====
    Gifts bank themselves so nobody has to visit the Cards page to accept one.
    This runs for every signed-in user on every page and banks gifts automatically. */
