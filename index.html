@@ -2599,11 +2599,24 @@ function observeReveals(){
       }catch(_e){}
     };
     q.addEventListener('input',()=>renderEps(q.value));
+    /* Episodes whose owner turned off playing on other sites (YouTube
+       "allow embedding" is off) — showing the player there only gives a
+       "Video unavailable" box, so these get a Watch on YouTube card instead.
+       Episode 5 (12/05: JynxD's report). */
+    const JCW_NO_EMBED={'zZWzPuQxmgs':1};
+    window.jcwEpFrame=function(id,t){
+      id=String(id||'');const watch='https://www.youtube.com/watch?v='+encodeURIComponent(id);
+      if(JCW_NO_EMBED[id])return '<div class="ifw" style="display:flex;align-items:center;justify-content:center;background:#0b0a0e;"><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center;">'
+        +'<b style="color:var(--gold);font-size:18px;">'+String(t||'This episode').replace(/[<>&"]/g,'')+'</b>'
+        +'<span style="color:var(--steel);font-size:14px;max-width:420px;line-height:1.5;">This one only plays on YouTube itself.</span>'
+        +'<a class="btn gold" href="'+watch+'" target="_blank" rel="noopener">Watch on YouTube \u2197</a></div></div>';
+      return `<div class="ifw"><iframe src="https://www.youtube.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" onload="window.jcwYtListen&&window.jcwYtListen(this)" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+    };
     grid.addEventListener('click',e=>{
       const c=e.target.closest('.ep');if(!c)return;
       const watch='https://www.youtube.com/watch?v='+c.dataset.id;
       if(location.protocol==='file:'){window.open(watch,'_blank');return;}
-      frameWrap.innerHTML=`<div class="ifw"><iframe src="https://www.youtube.com/embed/${c.dataset.id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" onload="window.jcwYtListen&&window.jcwYtListen(this)" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+      frameWrap.innerHTML=window.jcwEpFrame(c.dataset.id,c.dataset.t);
       nowEl.innerHTML='Now playing \u00b7 '+c.dataset.t+' &nbsp;\u00b7&nbsp; <a href="'+watch+'" target="_blank" rel="noopener" style="color:var(--cyan);">Open on YouTube \u2197</a>';
       hubShow(c.dataset.id,c.dataset.t);
       ytActions(c.dataset.id);
@@ -3960,7 +3973,7 @@ function observeReveals(){
   if(hubNextEl)hubNextEl.addEventListener('click',e=>{
     const b=e.target.closest('button[data-ep]');if(!b)return;
     const frameWrap=document.getElementById('ep-frame');
-    frameWrap.innerHTML=`<div class="ifw"><iframe src="https://www.youtube.com/embed/${b.dataset.ep}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" onload="window.jcwYtListen&&window.jcwYtListen(this)" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+    frameWrap.innerHTML=window.jcwEpFrame?window.jcwEpFrame(b.dataset.ep,b.dataset.t):`<div class="ifw"><iframe src="https://www.youtube.com/embed/${b.dataset.ep}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" onload="window.jcwYtListen&&window.jcwYtListen(this)" referrerpolicy="origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
     document.getElementById('ep-now').innerHTML='Now playing \u00b7 '+b.dataset.t;
     hubShow(b.dataset.ep,b.dataset.t);
     ytActions(b.dataset.ep);
