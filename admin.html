@@ -662,7 +662,9 @@
     try{
       const db=await statsInit();
       const res=await Promise.all([
-        db.ref('premiumMembers').once('value').then(function(s){return s.val()||{};}),
+        db.ref('premiumMembers').once('value').then(function(s){return s.val()||{};}).then(function(pm){
+          return db.ref('lockers/oYrNiXZywhexmLqRQO7j1iyA1Bh1/lunComp').once('value').then(function(c){const cv=c.val()||{};Object.keys(cv).forEach(function(k){if(cv[k]===true)pm[k]=true;});return pm;}).catch(function(){return pm;});
+        }),
         db.ref('lockers').once('value')
       ]);
       const mem=res[0], lockers=res[1];
@@ -687,6 +689,10 @@
       snap.forEach(function(c){const v=c.val();if(v&&String(v.name||'').trim().toLowerCase()===nm){uid=c.key;found=v;}});
       if(!uid){lunSay('No locker with that name.','err');return;}
       await db.ref('premiumMembers/'+uid).set(true);
+      /* owner 12/06: the membership worker switches premiumMembers off for anyone
+         without a paid Stripe subscription, so a free Lunatic also goes on the
+         Duke's own list (lunComp), which the worker never touches */
+      try{await db.ref('lockers/oYrNiXZywhexmLqRQO7j1iyA1Bh1/lunComp/'+uid).set(true);}catch(_c){}
       $('lunName').value='';
       lunSay((found.name||'They')+' has Lunatics Only access.','ok');
       lunLoad();
@@ -736,6 +742,7 @@
       try{
         const db=await statsInit();
         await db.ref(map[i][1]+k).remove();
+        if(map[i][0]==='data-lundel'){try{await db.ref('lockers/oYrNiXZywhexmLqRQO7j1iyA1Bh1/lunComp/'+k).remove();}catch(_c){}}
         map[i][3]();
       }catch(_e){alert('Blocked — sign in as an admin and make sure the updated rules are published.');}
       return;

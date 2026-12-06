@@ -311,6 +311,8 @@ JCW_ARCADE_RANKINGS.install({frame:document.getElementById('arcade'),firebaseRea
 (function(){
   if(!/(^|\.)jcwlunacy\.net$/i.test(location.hostname))return;
   var COMP={"oYrNiXZywhexmLqRQO7j1iyA1Bh1":1,"zRLXcejE4dWQRL0l07Bo19SO5j52":1,"GZ4FzgT740gxOtiFUtBaxshngbi2":1};
+  /* the day-one mods baked into index.html (JCW_MODS) */
+  var MODS={"oYrNiXZywhexmLqRQO7j1iyA1Bh1":1,"L1feNpUUBPfe9ONSwxpgwqcVFPv1":1,"PlWKdSiM9hfJ5HJ2WNBN9IqwPBN2":1,"QC0UIOmTazZNOrIiwPznSa7YEo53":1,"widUOpWNhYhTtAVf3iDseNHHWVE3":1,"zRLXcejE4dWQRL0l07Bo19SO5j52":1,"TwkyqKXbJ6NV8VNewfofluB1sji2":1,"CUqiZLujVGTTbvXsgEynoOaUzA52":1,"krXCIRnqkUcfPgXMsM9E5PcoTxi1":1,"4IQHHQJXUUUi1gx6fRSg94J9ug82":1,"GZ4FzgT740gxOtiFUtBaxshngbi2":1};
   var gate=document.getElementById('lunatics-gate'),t=document.getElementById('lg-title'),m=document.getElementById('lg-msg'),a=document.getElementById('lg-link');
   if(!gate)return;
   gate.style.display='flex';
@@ -326,9 +328,14 @@ JCW_ARCADE_RANKINGS.install({frame:document.getElementById('arcade'),firebaseRea
         if(done)return;
         if(!u){block('Lunatics Only','Log into your Juggalo Locker on jcwlunacy.net, then open the arcade.');return;}
         if(COMP[u.uid]){allow();return;}
-        firebase.database().ref('premiumMembers/'+u.uid).once('value').then(function(snap){
+        /* owner 12/06: paid members, free Lunatics Kirk hands out (kept in the
+           Duke's locker, lunComp) and mods all get in — same rule as the site */
+        var db=firebase.database();
+        Promise.all([db.ref('premiumMembers/'+u.uid).once('value'),db.ref('lockers/oYrNiXZywhexmLqRQO7j1iyA1Bh1/lunComp/'+u.uid).once('value'),
+                     db.ref('mods/'+u.uid).once('value'),db.ref('modsRemoved/'+u.uid).once('value')]).then(function(r){
           if(done)return;
-          if(snap.val()===true)allow();
+          var mod=(r[2].val()===true||!!MODS[u.uid])&&r[3].val()!==true;
+          if(r[0].val()===true||r[1].val()===true||mod)allow();
           else block('Lunatics Only','The Psychopathic Arcade is part of The Lunatics Only — join on jcwlunacy.net to play.');
         }).catch(function(){if(!done)allow();});
       });
