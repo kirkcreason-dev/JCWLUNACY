@@ -79,6 +79,38 @@
       return t;
     });
   }
+  /* Carnival Claw keeps its cabinet on the device (pa_cl_collection), so
+     clearing cookies emptied it even though the locker still had every piece
+     (arcade/claw, one 5-bit mask per roster name — that's what the badges
+     count). Before the cabinet opens, put back any piece the locker has and
+     this device doesn't. Never takes anything away; gives up after 5s so the
+     arcade always opens. (JynxD's report, 12/06) */
+  function restoreClaw(html){
+    return new Promise(function(res){
+      var done=false;function fin(){if(!done){done=true;res();}}
+      setTimeout(fin,5000);
+      try{
+        var m=html.match(/const CLAW_CATALOG = (\{[^\n]*\});\s*\n/);if(!m)return fin();
+        var roster=(JSON.parse(m[1]).roster)||[];
+        window.__arcFirebase(function(ok){
+          if(!ok)return fin();
+          try{firebase.auth().onAuthStateChanged(function(u){
+            if(done)return;if(!u)return fin();
+            firebase.database().ref('lockers/'+u.uid+'/arcade/claw').once('value').then(function(s){
+              var cm=s.val()||{},own={};
+              try{own=JSON.parse(localStorage.getItem('pa_cl_collection')||'{}')||{};}catch(e){own={};}
+              if(typeof own!=='object'||Array.isArray(own))own={};
+              var added=0;
+              roster.forEach(function(r){var mk=+cm[r.id]||0;if(!mk||!r||!Array.isArray(r.items))return;
+                r.items.forEach(function(it,i){if(it&&it.kind&&(mk&(1<<i))){var k=r.id+':'+it.kind;if(!(+own[k]>0)){own[k]=1;added++;}}});});
+              if(added){try{localStorage.setItem('pa_cl_collection',JSON.stringify(own));}catch(e){}}
+              window.__clawRestored=added;fin();
+            }).catch(fin);
+          });}catch(e){fin();}
+        });
+      }catch(e){fin();}
+    });
+  }
   function start(i){
     if(i>=SOURCES.length){msg.textContent='Could not reach the arcade right now. Check your connection and refresh.';return;}
     fetchWithProgress(SOURCES[i]).then(function(html){
@@ -98,8 +130,10 @@
           .replace(PK,"const record=m==='over'&&U.playMode==='cpu'&&s.matchWinner===0;if(record&&window.__jcwWin)window.__jcwWin('poker',s,1000+Math.max(0,60-s.handNo)*10);$('SaveBtn').hidden=!record;")
           .replace(RC,"if(m==='finished'&&!N&&!ended&&!daily&&window.__jcwWin)window.__jcwWin('racing',state,R.score(state,0));"+RC);
       }
-      frame.src=URL.createObjectURL(new Blob([html],{type:'text/html'}));
-      frame.onload=function(){frame.hidden=false;load.style.display='none';try{frame.focus();}catch(e){}};
+      restoreClaw(html).then(function(){
+        frame.src=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+        frame.onload=function(){frame.hidden=false;load.style.display='none';try{frame.focus();}catch(e){}};
+      });
     }).catch(function(){start(i+1);});
   }
   start(0);
