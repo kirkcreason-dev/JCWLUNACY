@@ -1209,6 +1209,8 @@ img.ch-pic{display:block;max-width:min(240px,100%);max-height:280px;border-radiu
 
 a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 </style>
+<link rel="stylesheet" href="game-window.css?v=2">
+<script type="module" src="game-window.js?v=2"></script>
 </head>
 <body>
 
@@ -2155,7 +2157,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offse
   <div class="ch-note" id="ch-note">Device mode &mdash; goes live for everybody when the backend connects.</div>
 </aside>
 
-<div id="game-overlay" aria-modal="true" role="dialog"><button class="gx" id="game-close" aria-label="Close game">&times;</button></div>
+<div id="game-overlay" data-arcade-window aria-modal="true" role="dialog"><button class="gx" id="game-close" aria-label="Close game and return to arcade">&times; Exit game</button></div>
 
 
 <div id="lday-modal" aria-modal="true" role="dialog">
